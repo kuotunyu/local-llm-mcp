@@ -98,6 +98,25 @@ async def test_summarize_private_single_chunk_happy_path(mcp, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_summarize_private_sends_entire_unpunctuated_input(mcp, monkeypatch):
+    monkeypatch.setattr(settings, "DEFAULT_NUM_CTX", 8192)
+    monkeypatch.setattr(settings, "MAX_SUMMARIZE_CHARS", 200_000)
+    monkeypatch.setattr(summarize_private, "report_progress", AsyncMock())
+    fake_chat = AsyncMock(return_value=make_fake_response("summary"))
+    monkeypatch.setattr(summarize_private, "chat", fake_chat)
+    text = "甲" * 199_996 + "結尾核對"
+    await mcp.call_tool("summarize_private", {"text": text})
+    prompts = [call.kwargs["messages"][0]["content"] for call in fake_chat.await_args_list]
+    budget = summarize_private.max_chunk_chars(settings.DEFAULT_NUM_CTX)
+    expected = [
+        summarize_private._CHUNK_PROMPT.format(text=text[i:i + budget])
+        for i in range(0, len(text), budget)
+    ]
+    assert prompts[:-1] == expected
+    assert prompts[-1].count("summary") >= len(expected)
+
+
+@pytest.mark.asyncio
 async def test_translate_private_rejects_oversized_input(mcp):
     huge = "x" * (settings.MAX_PROMPT_CHARS + 1)
     with pytest.raises(ToolError, match="exceeding the .* limit"):

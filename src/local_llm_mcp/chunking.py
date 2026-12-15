@@ -4,7 +4,7 @@ Ollama's context window has to hold: the prompt template + the source text +
 room for the model's own output. We use a rough character-based heuristic
 (not a real tokenizer, which would require pulling in a model-specific
 tokenizer dependency) to decide how large a chunk can safely be, then split
-on paragraph/sentence boundaries so a chunk is never cut mid-sentence.
+on paragraph/sentence boundaries, slicing only sentences that exceed the budget.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def max_chunk_chars(num_ctx: int) -> int:
 
 def split_into_chunks(text: str, max_chars: int) -> list[str]:
     """Split `text` into chunks of at most `max_chars`, preferring paragraph
-    then sentence boundaries so a chunk never cuts mid-sentence."""
+    then sentence boundaries. Split oversized sentences without dropping text."""
     if len(text) <= max_chars:
         return [text]
 
@@ -55,14 +55,19 @@ def split_into_chunks(text: str, max_chars: int) -> list[str]:
 
         # A single paragraph is itself too long — fall back to sentence splitting.
         for sentence in _SENTENCE_SPLIT.split(paragraph):
+            if not sentence:
+                continue
             candidate = f"{current} {sentence}" if current else sentence
             if len(candidate) <= max_chars:
                 current = candidate
             else:
                 if current:
                     chunks.append(current)
-                # Last resort: a single sentence longer than max_chars gets hard-cut.
-                current = sentence[:max_chars]
+                # Keep the final slice for packing with the next sentence.
+                for start in range(0, len(sentence), max_chars):
+                    current = sentence[start:start + max_chars]
+                    if start + max_chars < len(sentence):
+                        chunks.append(current)
 
     if current:
         chunks.append(current)

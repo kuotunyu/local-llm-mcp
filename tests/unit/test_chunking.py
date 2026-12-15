@@ -54,8 +54,22 @@ def test_hard_cuts_a_single_sentence_longer_than_max_chars():
     huge_sentence = "x" * 500 + "."
     chunks = split_into_chunks(huge_sentence, max_chars=100)
     assert all(len(c) <= 100 for c in chunks)
-    # Nothing left over beyond what was hard-cut.
-    assert sum(len(c) for c in chunks) <= len(huge_sentence)
+    assert "".join(chunks) == huge_sentence
+
+
+def test_long_sentence_preserves_partial_and_full_final_chunks():
+    for size in (9, 16, 17, 24, 25):
+        text = "甲" * (size - 1) + "尾"
+        chunks = split_into_chunks(text, max_chars=8)
+        assert all(0 < len(chunk) <= 8 for chunk in chunks)
+        assert "".join(chunks) == text
+
+
+def test_oversized_sentence_between_short_sentences():
+    text = "前言。" + "甲" * 40 + "乙。" + "後記。"
+    chunks = split_into_chunks(text, max_chars=8)
+    assert all(0 < len(chunk) <= 8 for chunk in chunks)
+    assert "".join(chunks).replace(" ", "") == text
 
 
 def test_chinese_sentence_boundaries_are_respected():

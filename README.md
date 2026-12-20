@@ -178,6 +178,20 @@ ollama pull cwchang/llama3-taide-lx-8b-chat-alpha1
 
 ### 2. 安裝與啟動 MCP Server
 
+**Windows、Python 3.11 與中文路徑**
+
+若專案路徑含中文，部分 Windows 環境會用 CP950 讀取可編輯式安裝的 `.pth` 檔，導致 Python 啟動時出現 `UnicodeDecodeError`。可在複製專案並進入目錄後，改用以下 PowerShell 指令。請選用尚未建立的環境目錄，保留原有的 `.venv`。
+
+```powershell
+$env:UV_PROJECT_ENVIRONMENT = Join-Path $env:LOCALAPPDATA 'local-llm-mcp-311'
+uv sync --locked --python 3.11 --no-editable
+& "$env:UV_PROJECT_ENVIRONMENT\Scripts\local-llm-mcp.exe" --help
+```
+
+依下方說明設定環境變數後，在同一個 PowerShell 視窗執行上面的啟動指令並移除 `--help`。HTTP 模式另加 `--transport streamable-http`。更新原始碼後需重新執行上述同步指令。請直接使用該環境的執行檔，以免一般的 `uv run` 重新安裝可編輯版本。
+
+**一般安裝**
+
 ```bash
 # 複製專案與安裝依賴
 git clone https://github.com/kuotunyu/local-llm-mcp.git

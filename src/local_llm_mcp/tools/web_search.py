@@ -2,7 +2,7 @@
 
 The deliberate counterpart to every *_private tool in this server: this one
 DOES send its input to a cloud service. Together they demonstrate hybrid
-privacy routing — sensitive content stays on-device (Ollama), while
+privacy routing — sensitive content goes only to the configured Ollama, while
 public-knowledge questions that need fresh web results are delegated to the
 cloud, with the boundary made explicit in each tool's description so the
 calling LLM can route correctly.
@@ -85,7 +85,7 @@ def register(mcp: FastMCP) -> None:
         public-knowledge questions that need fresh web results. Never paste
         private document content into it; route sensitive material to
         ask_local / summarize_private / translate_private / extract_json,
-        which run entirely on-device.
+        which this server sends only to the configured Ollama endpoint.
         """
         if not settings.FELO_API_KEY:
             raise WebSearchNotConfiguredError()

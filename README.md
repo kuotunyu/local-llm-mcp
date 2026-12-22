@@ -5,7 +5,7 @@
 ![MCP SDK](https://img.shields.io/badge/MCP%20SDK-1.x-8A2BE2)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-本專案為遵循 Model Context Protocol (MCP) 規範實作之 local-first LLM 委派伺服器：文件摘要、語言翻譯、結構化 JSON 抽取等 private tools 只呼叫設定的 Ollama endpoint；預設 `OLLAMA_HOST=http://127.0.0.1:11434`，因此模型流量留在本機。`web_search` 則是明確標示、需另外設定金鑰才可使用的 opt-in 外部工具，會將查詢送往 Felo API。系統支援 stdio 與 Streamable HTTP 雙傳輸通道、HTTP Bearer API Key 驗證、MCP 進度回報 (Progress reporting) 與四款主流 Client 整合。完整邊界見 [SECURITY.md](SECURITY.md)。
+本專案為遵循 Model Context Protocol (MCP) 規範實作之 local-first LLM 委派伺服器：文件摘要、語言翻譯、結構化 JSON 抽取等 private tools 只呼叫設定的 Ollama endpoint；預設 `OLLAMA_HOST=http://127.0.0.1:11434`，因此這個 server 的模型流量留在本機。但傳給工具的文字與工具結果也會經過呼叫它的 MCP Client：Client 若使用雲端模型（例如 Claude Desktop、Claude Code），內容同樣會送到該供應商；要全程留在本機，Client 也要使用本機模型。Private tools 會拒絕 Ollama 雲端模型（例如 `gemma4:cloud`），不會把內容交給它們；想在 Ollama 端整個停用，可以替 Ollama 設定 `OLLAMA_NO_CLOUD=1`。`web_search` 則是明確標示、需另外設定金鑰才可使用的 opt-in 外部工具，會將查詢送往 Felo API。系統支援 stdio 與 Streamable HTTP 雙傳輸通道、HTTP Bearer API Key 驗證、MCP 進度回報 (Progress reporting) 與四款主流 Client 整合。完整邊界見 [SECURITY.md](SECURITY.md)。
 
 > **環境與相容性**：已完成 Claude Desktop、Claude Code、LM Studio 與 Antigravity CLI 四大 Client 之真實工具呼叫與相容性驗證。
 
@@ -119,6 +119,8 @@ sequenceDiagram
 ## 功能與工具規格
 
 ### 1. Tools 工具清單
+
+「純本機」指這個 server 只把內容送到設定的 Ollama endpoint，不包含 MCP Client 自己使用的模型。
 
 | 工具名稱 | 類型 | 功能說明與參數規範 |
 |---|---|---|

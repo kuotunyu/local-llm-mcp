@@ -37,10 +37,11 @@ def register(mcp: FastMCP) -> None:
         model: str = settings.DEFAULT_MODEL,
         max_summary_length: int | None = None,
     ) -> str:
-        """Summarize private/sensitive text locally.
+        """Summarize private/sensitive text with a local Ollama model.
 
-        Runs entirely on-device via Ollama. Long inputs are automatically split
-        into chunks and summarized map-reduce style. `max_summary_length`, if
+        This server sends the text only to the configured Ollama endpoint; the MCP
+        client, and the model behind it, still sees the text and the summary. Long
+        inputs are automatically split into chunks and summarized map-reduce style. `max_summary_length`, if
         given, is a soft character-count hint passed to the model, not a hard
         truncation.
         """

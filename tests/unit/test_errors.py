@@ -2,6 +2,7 @@ import pytest
 from mcp.server.fastmcp.exceptions import ToolError
 
 from local_llm_mcp.errors import (
+    CloudModelRefusedError,
     InputTooLongError,
     ModelNotFoundError,
     OllamaTimeoutError,
@@ -14,6 +15,7 @@ from local_llm_mcp.errors import (
     [
         OllamaUnavailableError("http://127.0.0.1:11434"),
         ModelNotFoundError("qwen3.5:9b"),
+        CloudModelRefusedError("gemma4:cloud"),
         InputTooLongError("ask_local", 9000, 8000),
         OllamaTimeoutError("ask_local", 300.0),
     ],

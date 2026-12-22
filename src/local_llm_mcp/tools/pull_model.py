@@ -6,7 +6,7 @@ from mcp.server.fastmcp import Context, FastMCP
 
 from .. import settings
 from ..errors import OllamaUnavailableError
-from ..ollama_client import build_client
+from ..ollama_client import build_client, ensure_local
 from ..progress import report_progress
 
 TOOL_NAME = "pull_model"
@@ -19,11 +19,12 @@ def register(mcp: FastMCP) -> None:
 
         Not every progress line carries byte counts (e.g. the 'pulling manifest'
         and 'success' lines don't), so progress notifications are only sent for
-        lines that have both `total` and `completed`.
+        lines that have both `total` and `completed`. Ollama cloud models are refused.
         """
         client = build_client()
         last_status = ""
         try:
+            await ensure_local(client, model)
             async for chunk in await client.pull(model, stream=True):
                 last_status = chunk.status
                 if chunk.total and chunk.completed is not None:

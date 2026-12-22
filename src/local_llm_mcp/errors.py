@@ -28,6 +28,14 @@ class ModelNotFoundError(ToolError):
         )
 
 
+class CloudModelRefusedError(ToolError):
+    def __init__(self, model: str):
+        super().__init__(
+            f"Model '{model}' runs on a remote host (for example Ollama's cloud), so this "
+            "local-only tool refuses it. Call `list_local_models` to pick a local model."
+        )
+
+
 class InputTooLongError(ToolError):
     def __init__(self, tool: str, actual: int, limit: int):
         super().__init__(

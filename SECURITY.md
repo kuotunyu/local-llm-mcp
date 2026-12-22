@@ -22,6 +22,10 @@ The private execution path is explicit:
 
 These operations use the configured Ollama endpoint. With the default `OLLAMA_HOST=http://127.0.0.1:11434`, their model traffic stays on the local machine. If an operator changes `OLLAMA_HOST` to a remote endpoint, that operator has changed the privacy boundary and must treat the endpoint accordingly.
 
+The boundary covers only the path from this server to Ollama. The text passed to a tool and the result it returns also go through the MCP client that made the call. If that client uses a cloud model, as Claude Desktop and Claude Code do, its provider receives both. To keep the content on the machine from end to end, use a client that runs a local model.
+
+Ollama runs its cloud models on its own servers even when `OLLAMA_HOST` is local, so these operations refuse them (a `cloud` or `-cloud` tag, or a model that Ollama lists as remote) and leave them out of the model lists; setting `OLLAMA_NO_CLOUD=1` for Ollama turns them off in Ollama itself.
+
 `web_search` is intentionally different: it is an **opt-in external tool** and sends its query to the configured Felo API. Do not pass private document content to it.
 
 ## Model-output boundary

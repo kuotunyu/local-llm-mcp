@@ -42,7 +42,8 @@ def register(mcp: FastMCP) -> None:
         """Extract structured data from private/sensitive text locally, per a
         caller-supplied JSON Schema, using Ollama's constrained decoding.
 
-        Runs entirely on-device — the schema and text never leave the machine.
+        This server sends the schema and text only to the configured Ollama endpoint;
+        the MCP client, and the model behind it, still sees both and the result.
         Temperature is fixed at 0 for determinism, per Ollama's own
         structured-output guidance (also restated in the prompt).
         """

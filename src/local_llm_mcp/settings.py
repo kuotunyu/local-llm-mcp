@@ -50,11 +50,13 @@ HTTP_PATH = os.environ.get("LOCAL_LLM_MCP_HTTP_PATH", "/mcp")
 # without it (fail fast rather than silently serving with no auth).
 API_KEY = os.environ.get("LOCAL_LLM_MCP_API_KEY")
 
-# Extra Host-header / Origin values to trust in addition to 127.0.0.1/localhost —
-# needed when fronting the server with a tunnel (e.g. cloudflared), since FastMCP's
+# Extra Host-header / Origin values to trust. When set, server.py's list replaces
+# FastMCP's default local one: 127.0.0.1:<port> stays accepted, localhost:<port>
+# does not unless it is listed here too.
+# Needed when fronting the server with a tunnel (e.g. cloudflared), since FastMCP's
 # DNS-rebinding protection (enabled whenever host="127.0.0.1") otherwise rejects any
 # Host header that isn't localhost with 421 Invalid Host header. Empty by default:
-# the bind address stays 127.0.0.1 regardless: this only widens the *Host header*
+# the bind address stays 127.0.0.1 regardless: this only changes the *Host header*
 # allow-list, it does not open the bind address itself.
 EXTRA_ALLOWED_HOSTS = [h for h in os.environ.get("LOCAL_LLM_MCP_EXTRA_ALLOWED_HOSTS", "").split(",") if h]
 

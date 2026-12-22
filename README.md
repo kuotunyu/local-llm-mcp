@@ -107,7 +107,7 @@ sequenceDiagram
     loop 分段推論與 Progress 即時回報
         Gateway->>Engine: Generate Chunk Summary
         Engine-->>Gateway: Partial Summary Output
-        Gateway-->>Client: MCP Progress Notification (bytes_processed / total)
+        Gateway-->>Client: MCP Progress Notification (目前 chunk / chunk 總數 + 1)
     end
 
     Gateway-->>Client: JSON-RPC Result: 最終整合摘要結果
@@ -126,7 +126,7 @@ sequenceDiagram
 | `summarize_private` | 純本機 | 支援長文本 Map-Reduce 分段摘要與 Progress 進度回報 |
 | `translate_private` | 純本機 | 中英雙向自動判斷翻譯 (`target_lang: "zh-TW" \| "en"`) |
 | `extract_json` | 純本機 | 依呼叫端帶入之任意 JSON Schema 進行溫度為 0 之結構化抽取 (`format=`) |
-| `list_local_models` | 純本機 | 列出地端 Ollama 已載入模型之參數尺寸、量化等級與 Context Window |
+| `list_local_models` | 純本機 | 列出地端 Ollama 已下載模型之參數尺寸、量化等級與 Context Window |
 | `pull_model` | 純本機 | 下載 Ollama 模型並透過 MCP Progress 即時回報位元組進度 |
 | `web_search` | 雲端選配 | **唯一外接 API 工具**：經 Felo Chat API 做即時網路搜尋，供模型進行公開與隱私分流 |
 
@@ -188,7 +188,7 @@ uv sync --locked --python 3.11 --no-editable
 & "$env:UV_PROJECT_ENVIRONMENT\Scripts\local-llm-mcp.exe" --help
 ```
 
-依下方說明設定環境變數後，在同一個 PowerShell 視窗執行上面的啟動指令並移除 `--help`。HTTP 模式另加 `--transport streamable-http`。更新原始碼後需重新執行上述同步指令。請直接使用該環境的執行檔，以免一般的 `uv run` 重新安裝可編輯版本。
+這個執行檔不會讀取 `.env`：先在同一個 PowerShell 視窗以 `$env:變數名稱 = '值'` 設定需要的環境變數，再執行上面的啟動指令並移除 `--help`。HTTP 模式必須先設定 `$env:LOCAL_LLM_MCP_API_KEY`，並另加 `--transport streamable-http`。更新原始碼後需重新執行上述同步指令。請直接使用該環境的執行檔，以免一般的 `uv run` 重新安裝可編輯版本。
 
 **一般安裝**
 
@@ -198,14 +198,14 @@ git clone https://github.com/kuotunyu/local-llm-mcp.git
 cd local-llm-mcp
 uv sync
 
-# 設定環境變數
+# 設定環境變數（程式不會自動讀取 .env，啟動時要用 --env-file 指定）
 cp .env.example .env
 
 # 啟動 stdio 傳輸通道 (預設)
-uv run local-llm-mcp
+uv run --env-file .env local-llm-mcp
 
-# 啟動 Streamable HTTP 傳輸通道 (需於 .env 設定 LOCAL_LLM_MCP_API_KEY)
-uv run local-llm-mcp --transport streamable-http
+# 啟動 Streamable HTTP 傳輸通道 (需先在 .env 填入 LOCAL_LLM_MCP_API_KEY)
+uv run --env-file .env local-llm-mcp --transport streamable-http
 ```
 
 ---
@@ -267,7 +267,7 @@ claude mcp add --transport http local-llm-mcp http://127.0.0.1:8000/mcp \
 | `LOCAL_LLM_MCP_MAX_SUMMARIZE_CHARS` | `200000` | 摘要任務之輸入字數上限 |
 | `LOCAL_LLM_MCP_API_KEY` | (HTTP 必填) | Streamable HTTP 之 Bearer Token 驗證密鑰；stdio 不使用此 application-layer auth |
 | `LOCAL_LLM_MCP_HTTP_HOST` | `127.0.0.1` | Streamable HTTP 預設綁定 IP |
-| `LOCAL_LLM_MCP_EXTRA_ALLOWED_HOSTS` | (空) | 額外 Host/Origin allow-list；不會自行改變 HTTP bind address |
+| `LOCAL_LLM_MCP_EXTRA_ALLOWED_HOSTS` | (空) | 額外 Host/Origin allow-list；設定後會取代 SDK 預設的本機清單：`127.0.0.1:8000` 仍可用，`localhost:8000` 會回 421，要用就一併列入；不會自行改變 HTTP bind address |
 | `FELO_API_KEY` | (空) | 啟用 `web_search` 的外部 Felo API；未設定時該工具 fail closed |
 
 更多 trust / privacy boundary 請見 [SECURITY.md](SECURITY.md)。

@@ -6,7 +6,7 @@
 
 - **stdio** uses process-level trust. There is no application-layer API-key challenge because the MCP client launches the server process directly.
 - **Streamable HTTP** requires `LOCAL_LLM_MCP_API_KEY`. The server uses the MCP Python SDK `TokenVerifier` / `AuthSettings` path and compares the configured pre-shared key with `secrets.compare_digest`.
-- HTTP binds to `127.0.0.1` by default. `LOCAL_LLM_MCP_EXTRA_ALLOWED_HOSTS` widens accepted Host/Origin values for an explicit tunnel/proxy setup; it does not change the bind address by itself.
+- HTTP binds to `127.0.0.1` by default. For an explicit tunnel/proxy setup, `LOCAL_LLM_MCP_EXTRA_ALLOWED_HOSTS` replaces the SDK's default local Host/Origin allow-list with `127.0.0.1:<port>` plus the listed hosts (`localhost:<port>` then gets 421 unless listed); it does not change the bind address by itself.
 
 ## Data-routing boundary
 

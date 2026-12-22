@@ -75,8 +75,8 @@ def build_http_server() -> FastMCP:
     resource_server_url = f"http://{settings.HTTP_HOST}:{settings.HTTP_PORT}{settings.HTTP_PATH}"
     transport_security = None
     if settings.EXTRA_ALLOWED_HOSTS:
-        # Widen the Host-header allow-list (e.g. a cloudflared *.trycloudflare.com
-        # hostname) without touching the bind address — see settings.py.
+        # Replace the SDK's default Host-header allow-list (to add e.g. a cloudflared
+        # *.trycloudflare.com hostname) without touching the bind address — see settings.py.
         transport_security = TransportSecuritySettings(
             allowed_hosts=[f"{settings.HTTP_HOST}:{settings.HTTP_PORT}", "localhost", *settings.EXTRA_ALLOWED_HOSTS],
             allowed_origins=[f"https://{h}" for h in settings.EXTRA_ALLOWED_HOSTS],

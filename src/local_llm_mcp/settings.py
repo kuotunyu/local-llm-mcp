@@ -61,10 +61,9 @@ API_KEY = os.environ.get("LOCAL_LLM_MCP_API_KEY")
 EXTRA_ALLOWED_HOSTS = [h for h in os.environ.get("LOCAL_LLM_MCP_EXTRA_ALLOWED_HOSTS", "").split(",") if h]
 
 # --- Optional cloud delegation (web_search tool) -----------------------------
-# The one deliberate exception to "nothing leaves the machine": web_search
-# sends its query to the Felo cloud API (hybrid privacy routing). Unset ⇒ the
-# tool raises a structured error explaining how to enable it; every *_private
-# tool stays local-only regardless.
+# The one tool that does not use Ollama: web_search sends its query to the Felo
+# cloud API (hybrid privacy routing). Unset ⇒ the tool raises a structured error
+# explaining how to enable it; every *_private tool uses only OLLAMA_HOST regardless.
 FELO_API_KEY = os.environ.get("FELO_API_KEY")
 FELO_API_URL = os.environ.get("LOCAL_LLM_MCP_FELO_API_URL", "https://openapi.felo.ai/v2/chat")
 FELO_READ_TIMEOUT = _float_env("LOCAL_LLM_MCP_FELO_READ_TIMEOUT", 120.0)

@@ -21,8 +21,9 @@ def register(mcp: FastMCP) -> None:
     ) -> str:
         """Ask a free-form question to a local Ollama model.
 
-        Runs entirely on-device via Ollama — nothing is sent to a cloud LLM.
-        Use this for anything sensitive that must never leave the machine.
+        This server sends the prompt only to the configured Ollama endpoint. The MCP
+        client, and the model behind it, still sees the prompt and the answer, so text
+        that must never leave the machine also needs a client that runs locally.
         """
         if len(prompt) > settings.MAX_PROMPT_CHARS:
             raise InputTooLongError(TOOL_NAME, len(prompt), settings.MAX_PROMPT_CHARS)

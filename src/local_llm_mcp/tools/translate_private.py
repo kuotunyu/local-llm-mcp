@@ -31,7 +31,11 @@ def register(mcp: FastMCP) -> None:
         ctx: Context,
         model: str = settings.DEFAULT_MODEL,
     ) -> str:
-        """Translate private/sensitive text between Traditional Chinese and English, locally.
+        """Translate private/sensitive text between Traditional Chinese and English
+        with a local Ollama model.
+
+        This server sends the text only to the configured Ollama endpoint; the MCP
+        client, and the model behind it, still sees the text and the translation.
 
         `target_lang` is the language to translate INTO — the source language is
         inferred from the input text, so translating either direction just means

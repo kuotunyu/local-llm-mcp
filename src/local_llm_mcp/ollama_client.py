@@ -10,13 +10,19 @@ exceptions itself.
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Any
 
 import httpx
 import ollama
 
 from . import settings
-from .errors import ModelNotFoundError, OllamaTimeoutError, OllamaUnavailableError
+from .errors import (
+    CloudModelRefusedError,
+    ModelNotFoundError,
+    OllamaTimeoutError,
+    OllamaUnavailableError,
+)
 
 
 def build_client() -> ollama.AsyncClient:
@@ -24,6 +30,64 @@ def build_client() -> ollama.AsyncClient:
         host=settings.OLLAMA_HOST,
         timeout=httpx.Timeout(settings.OLLAMA_READ_TIMEOUT, connect=settings.OLLAMA_CONNECT_TIMEOUT),
     )
+
+
+def _has_cloud_tag(model: str) -> bool:
+    """`gemma4:cloud` and `gpt-oss:120b-cloud` run in Ollama's cloud, pulled or not."""
+    tag = model.rpartition(":")[2].strip().lower() if ":" in model else ""
+    return tag == "cloud" or ("/" not in tag and tag.endswith("-cloud"))
+
+
+def _is_remote(entry: dict[str, Any]) -> bool:
+    """Whether a raw /api/tags entry runs elsewhere. The remote_* fields also catch
+    a cloud model that was saved under another name."""
+    return bool(entry.get("remote_host") or entry.get("remote_model")) or _has_cloud_tag(entry["model"])
+
+
+def _full_name(model: str) -> str:
+    """Spell a name the way /api/tags does: scheme, default host and namespace
+    dropped, default tag added. Ollama ignores case, so this does too."""
+    name = model.strip().lower().rpartition("://")[2]
+    for prefix in ("registry.ollama.ai/", "ollama.com/", "library/"):
+        name = name.removeprefix(prefix)
+    return name if ":" in name.rpartition("/")[2] else f"{name}:latest"
+
+
+# How Ollama accepts a model ID, like the one `ollama list` prints: 12 to 64 characters of
+# the digest, with an optional sha256 or runner prefix (manifest/paths.go, model_resolver.go).
+_DIGEST_NAME = re.compile(
+    r"(?:(?:mlx|mlxrunner|ggml|llamacpp|llama\.cpp|llama-cpp|llama_cpp):)?(?:sha256[:-])?([0-9a-f]{12,64})"
+)
+
+
+def _names(entry: dict[str, Any], model: str) -> bool:
+    """Whether `model` refers to this raw /api/tags entry, by name or by digest."""
+    name = _full_name(model)
+    if _full_name(entry["model"]) == name:
+        return True
+    digest = _DIGEST_NAME.fullmatch(name.removesuffix(":latest"))
+    return bool(digest) and entry.get("digest", "").removeprefix("sha256:").startswith(digest[1])
+
+
+async def _list_raw(client: ollama.AsyncClient) -> list[dict[str, Any]]:
+    # client.list() drops remote_host / remote_model (checked against 0.6.2), so read
+    # the JSON itself. _request_raw keeps the client's host, timeout and error handling.
+    response = await client._request_raw("GET", "/api/tags")
+    return response.json()["models"]
+
+
+async def ensure_local(client: ollama.AsyncClient, model: str) -> None:
+    """Raise unless `model` runs on the configured Ollama host itself.
+
+    Ollama forwards cloud models to ollama.com even when OLLAMA_HOST is local, so this
+    runs before any text is sent. A model that is not listed passes: Ollama answers
+    404 for it, and pull_model may still download it.
+    """
+    if _has_cloud_tag(model):
+        raise CloudModelRefusedError(model)
+    for entry in await _list_raw(client):
+        if _names(entry, model) and _is_remote(entry):
+            raise CloudModelRefusedError(model)
 
 
 async def chat(
@@ -35,9 +99,11 @@ async def chat(
     options: dict[str, Any] | None = None,
     format: str | dict[str, Any] | None = None,
 ) -> ollama.ChatResponse:
-    """Call `client.chat()` with num_ctx defaulted in, translating failures."""
+    """Call `client.chat()` with num_ctx defaulted in, translating failures.
+    Cloud models are refused before any message is sent."""
     merged_options = {"num_ctx": settings.DEFAULT_NUM_CTX, **(options or {})}
     try:
+        await ensure_local(client, model)
         return await client.chat(
             model=model,
             messages=messages,
@@ -72,10 +138,11 @@ def _context_length(model_info: dict[str, Any] | None) -> int | None:
 
 async def list_local_models_info(client: ollama.AsyncClient) -> list[dict[str, Any]]:
     """Local model catalogue with parameter size, quantization, family, and
-    context length. Shared by the list_local_models tool and the
-    models://local resource so the two primitives never drift apart."""
+    context length. Cloud models are left out. Shared by the list_local_models
+    tool and the models://local resource so the two primitives never drift apart."""
     try:
-        listing = await client.list()
+        local = [entry for entry in await _list_raw(client) if not _is_remote(entry)]
+        listing = ollama.ListResponse.model_validate({"models": local})
         shows = await asyncio.gather(*(client.show(entry.model) for entry in listing.models))
     except ConnectionError as exc:
         raise OllamaUnavailableError(settings.OLLAMA_HOST) from exc

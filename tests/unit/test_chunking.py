@@ -87,3 +87,21 @@ def test_no_chunk_ever_exceeds_max_chars():
     max_chars = 80
     chunks = split_into_chunks(text, max_chars=max_chars)
     assert all(len(c) <= max_chars for c in chunks)
+
+
+def test_numbers_versions_and_addresses_are_never_split():
+    kept = ["1,234.56", "v1.2.3", "a.b@example.com", "https://example.com/a.html?x=1"]
+    paragraph = "\n".join(f"Item {n}: {' '.join(kept)} done." for n in range(40))
+
+    chunks = split_into_chunks(paragraph, max_chars=500)
+
+    assert len(chunks) > 1
+    for value in kept:
+        assert sum(chunk.count(value) for chunk in chunks) == 40
+
+
+def test_half_width_punctuation_before_chinese_ends_a_sentence():
+    chunks = split_into_chunks("單價12.50元!數量很多嗎?" * 60, max_chars=100)
+
+    assert len(chunks) > 1
+    assert all(chunk.endswith(("!", "?")) for chunk in chunks)

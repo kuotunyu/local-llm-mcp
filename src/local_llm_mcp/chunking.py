@@ -21,7 +21,9 @@ _CHARS_PER_TOKEN = 1.5
 _RESERVED_FRACTION = 0.35
 
 _PARAGRAPH_SPLIT = re.compile(r"\n\s*\n")
-_SENTENCE_SPLIT = re.compile(r"(?<=[。！？.!?])\s*")
+# Latin punctuation ends a sentence only before whitespace or a Chinese character,
+# so 1,234.56, v1.2.3 and URLs stay whole.
+_SENTENCE_SPLIT = re.compile(r"(?<=[。！？])\s*|(?<=[.!?])(?:\s+|(?=[\u4e00-\u9fff]))")
 
 
 def max_chunk_chars(num_ctx: int) -> int:

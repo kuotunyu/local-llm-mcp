@@ -127,10 +127,12 @@ sequenceDiagram
 | `ask_local` | 純本機 | 自由問答，直接傳送 Prompt 給本機 Ollama 模型 |
 | `summarize_private` | 純本機 | 支援長文本 Map-Reduce 分段摘要與 Progress 進度回報 |
 | `translate_private` | 純本機 | 中英雙向自動判斷翻譯 (`target_lang: "zh-TW" \| "en"`) |
-| `extract_json` | 純本機 | 依呼叫端帶入之任意 JSON Schema 進行溫度為 0 之結構化抽取 (`format=`) |
+| `extract_json` | 純本機 | 以溫度 0 抽取 JSON 物件，回傳前依傳入的 JSON Schema 驗證。拒絕重複鍵與非有限數值 |
 | `list_local_models` | 純本機 | 列出地端 Ollama 已下載模型之參數尺寸、量化等級與 Context Window |
 | `pull_model` | 純本機 | 下載 Ollama 模型並透過 MCP Progress 即時回報位元組進度 |
 | `web_search` | 雲端選配 | **唯一外接 API 工具**：經 Felo Chat API 做即時網路搜尋，供模型進行公開與隱私分流 |
+
+`extract_json` 請使用可信來源的物件 Schema，未指定方言時預設 Draft 2020-12。只接受以 `#` 開頭的非遞迴引用。序列化後上限 32,768 字元，展開最多 512 個節點。這些限制無法保證複雜正規表示式的執行時間。`format` 僅供註記，金額建議使用整數分，避免浮點 `multipleOf` 的捨入誤差。
 
 ### 2. Resource 資源與 Prompts 範本
 

@@ -165,3 +165,117 @@ async def test_extract_json_raises_tool_error_on_invalid_json(mcp, monkeypatch):
 
     with pytest.raises(ToolError):
         await mcp.call_tool("extract_json", {"text": "x", "json_schema": {"type": "object"}})
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "{}",
+        '{"n":"private-value"}',
+        '{"n":true}',
+        '{"n":1.5}',
+        '{"n":1,"n":2}',
+        '{"n":1,"other":NaN}',
+        '{"n":1,"other":1e999}',
+        "[]",
+    ],
+)
+async def test_extract_json_rejects_invalid_results(mcp, monkeypatch, payload):
+    monkeypatch.setattr(
+        extract_json, "chat", AsyncMock(return_value=make_fake_response(payload))
+    )
+    schema = {"required": ["n"], "properties": {"n": {"type": "integer"}}}
+    with pytest.raises(ToolError) as error:
+        await mcp.call_tool(
+            "extract_json", {"text": "private-input", "json_schema": schema}
+        )
+    assert "private" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        {"type": "private-invalid-type"},
+        {"$schema": "https://invalid.example/private"},
+        {"$ref": "https://invalid.example/private"},
+    ],
+)
+async def test_extract_json_rejects_bad_schema_before_chat(mcp, monkeypatch, schema):
+    fake = AsyncMock(return_value=make_fake_response("{}"))
+    monkeypatch.setattr(extract_json, "chat", fake)
+    with pytest.raises(ToolError) as error:
+        await mcp.call_tool(
+            "extract_json", {"text": "private-input", "json_schema": schema}
+        )
+    fake.assert_not_awaited()
+    assert "private" not in str(error.value)
+
+
+async def test_extract_json_accepts_local_reference(mcp, monkeypatch):
+    schema = {
+        "$defs": {"item": {"type": "integer"}},
+        "properties": {"n": {"$ref": "#/$defs/item"}},
+    }
+    fake = AsyncMock(return_value=make_fake_response('{"n":12}'))
+    monkeypatch.setattr(extract_json, "chat", fake)
+    result = await mcp.call_tool("extract_json", {"text": "x", "json_schema": schema})
+    assert "12" in str(result)
+
+
+@pytest.mark.parametrize("ref", ["#/$defs/item", "#/$defs/missing"])
+async def test_extract_json_checks_local_reference(mcp, monkeypatch, ref):
+    schema = {
+        "$defs": {"item": {"type": "integer"}},
+        "properties": {"n": {"$ref": ref}},
+    }
+    fake = AsyncMock(return_value=make_fake_response('{"n":"private-value"}'))
+    monkeypatch.setattr(extract_json, "chat", fake)
+    with pytest.raises(ToolError) as error:
+        await mcp.call_tool("extract_json", {"text": "x", "json_schema": schema})
+    assert "private" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        {
+            "components": {"code": {"type": "private-type"}},
+            "properties": {"code": {"$ref": "#/components/code"}},
+        },
+        {"properties": {"optional": {"$ref": "#/$defs/missing"}}},
+        {"type": "array"},
+        {"$ref": "#"},
+        {"$schema": 5},
+        {"description": "x" * 32768},
+        {"allOf": [{}] * 513},
+        {"$defs": {"n": {"type": "array"}}, "$ref": "#/$defs/n"},
+        {"title": "private-invalid", "$ref": "#/title"},
+    ],
+)
+async def test_schema_errors_are_private_and_precede_inference(
+    mcp, monkeypatch, schema
+):
+    fake = AsyncMock(return_value=make_fake_response('{"code":"private-output"}'))
+    monkeypatch.setattr(extract_json, "chat", fake)
+    with pytest.raises(ToolError) as error:
+        await mcp.call_tool(
+            "extract_json", {"text": "private-input", "json_schema": schema}
+        )
+    assert "private" not in str(error.value)
+    fake.assert_not_awaited()
+
+
+async def test_extract_json_allows_literal_ref_data(mcp, monkeypatch):
+    fake = AsyncMock(return_value=make_fake_response('{"$ref":"label"}'))
+    monkeypatch.setattr(extract_json, "chat", fake)
+    schema = {"const": {"$ref": "label"}}
+    result = await mcp.call_tool("extract_json", {"text": "x", "json_schema": schema})
+    assert "label" in str(result)
+
+
+async def test_extract_json_redacts_provider_error(mcp, monkeypatch):
+    fake = AsyncMock(side_effect=extract_json.ResponseError("private-provider", 500))
+    monkeypatch.setattr(extract_json, "chat", fake)
+    with pytest.raises(ToolError, match="Ollama rejected") as error:
+        await mcp.call_tool("extract_json", {"text": "x", "json_schema": {}})
+    assert "private" not in str(error.value)
